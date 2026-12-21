@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "highlight.js": "^11.13.0",
+    "markdown-it": "^15.2.0",
     "vite": "^7.0.0"
   }
 }
