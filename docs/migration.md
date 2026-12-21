@@ -1,6 +1,6 @@
 # Migration: 1.x to 2.0.0
 
-tokenly-auth 2.0.0 renamed the public API to PEP 8 conventions and introduced a typed exception hierarchy. Every 1.x name still works: each deprecated name emits **exactly one `DeprecationWarning` per call** and delegates to the canonical equivalent, so existing integrations keep running while you migrate. Removal is planned for a future major release; migrate at your own pace and pin accordingly.
+tokenly-auth 2.0.0 renamed the public API to PEP 8 conventions and introduced a typed exception hierarchy. In 2.x every 1.x name still works: each deprecated name emits **exactly one `DeprecationWarning` per call** and delegates to the canonical equivalent, so existing integrations keep running while you migrate. The deprecated names are removed in **3.0.0** ([err0rgod/tokenly#16](https://github.com/err0rgod/tokenly/issues/16), implemented by [err0rgod/tokenly#20](https://github.com/err0rgod/tokenly/pull/20)): finish the renames below before upgrading, or pin `tokenly-auth<3`.
 
 This is also the page for the old branding: the library formerly known as **FastAPI-Auth** is now Tokenly Auth.
 
@@ -30,7 +30,7 @@ assert Security["hash_password"] is hash_password
 assert Security["hash"] is hash_password  # 1.x key, same function, no warning
 ```
 
-## Deprecated names still work (and warn)
+## Deprecated names still work in 2.x (and warn)
 
 ```python
 import warnings
