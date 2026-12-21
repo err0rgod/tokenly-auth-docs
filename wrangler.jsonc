@@ -3,5 +3,11 @@
   "compatibility_date": "2026-12-21",
   "assets": {
     "directory": "./dist"
-  }
+  },
+  "routes": [
+    {
+      "pattern": "tokenly.nirbhay.me",
+      "custom_domain": true
+    }
+  ]
 }

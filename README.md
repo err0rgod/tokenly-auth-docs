@@ -6,7 +6,7 @@ Documentation website for [Tokenly Auth](https://github.com/err0rgod/tokenly), a
 
 ## Architecture
 
-The site is a Vite-built static SPA, hash-routed, deployed to Cloudflare Pages.
+The site is a Vite-built static SPA, hash-routed, deployed to Cloudflare Workers Static Assets (Workers Builds).
 
 - `docs/*.md` is the single source of truth for content: twelve plain Markdown pages.
 - `src/markdown.js` is the rendering pipeline: markdown-it (`html: false`, `linkify: true`) with highlight.js (python, bash, and json grammars only). It slugifies heading ids for the on-page TOC and rewrites relative `.md` links (`passwords.md`, `jwt.md#refresh-tokens`) to hash routes (`#passwords`, `#jwt/refresh-tokens`). It has no DOM access, so Node scripts can exercise it directly.
@@ -18,7 +18,7 @@ The site is a Vite-built static SPA, hash-routed, deployed to Cloudflare Pages.
 
 Live site: [https://tokenly.nirbhay.me/](https://tokenly.nirbhay.me/)
 
-Hosted on Cloudflare Pages with automatic builds on pushes to `main` and preview deployments for pull requests.
+Hosted on Cloudflare Workers Static Assets (`tokenly-auth-docs`) with automatic builds via Workers Builds when changes are pushed or merged to `main`.
 
 ## Commands
 
