@@ -160,7 +160,14 @@ function renderNav() {
 }
 
 function parseHash() {
-  const raw = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+  let raw;
+  try {
+    raw = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+  } catch {
+    // Malformed percent-encoding (e.g. "#%"): serve the home page instead
+    // of throwing and killing the startup route or hashchange event.
+    return { pageId: "", anchor: "" };
+  }
   const slash = raw.indexOf("/");
   if (slash === -1) return { pageId: raw, anchor: "" };
   return { pageId: raw.slice(0, slash), anchor: raw.slice(slash + 1) };
