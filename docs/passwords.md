@@ -26,7 +26,7 @@ Verifies a plain-text password against a stored hash and returns `True` or `Fals
 Two optional parameters support your own brute-force protection:
 
 - `locked_until`: a timezone-aware `datetime`. When it lies in the future, `verify_password` raises `AccountLockedError` before even looking at the password. You compute and store the lock timestamp; the library enforces it.
-- `failed_attempts`: the current failed-attempt count, accepted for logging context. The library does not manage this counter; incrementing and persisting it is your job.
+- `failed_attempts`: the current failed-attempt count, accepted for 1.x signature compatibility and currently unused: nothing logs it and nothing branches on it. The library does not manage this counter; incrementing and persisting it is your job.
 
 ```python
 from datetime import datetime, timedelta, timezone
