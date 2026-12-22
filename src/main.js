@@ -310,6 +310,21 @@ function openSearch() {
   searchInput.focus();
 }
 
+let searchHighlightIndex = -1;
+
+function searchHits() {
+  return [...searchResults.querySelectorAll("[data-search-hit]")];
+}
+
+function highlightSearchResult(index) {
+  const hits = searchHits();
+  searchHighlightIndex = hits.length > 0 ? (index + hits.length) % hits.length : -1;
+  hits.forEach((hit, position) => {
+    hit.classList.toggle("is-highlighted", position === searchHighlightIndex);
+  });
+  if (searchHighlightIndex >= 0) hits[searchHighlightIndex].scrollIntoView({ block: "nearest" });
+}
+
 function renderSearchResults(query) {
   const needle = query.trim().toLowerCase();
   const matches = needle
@@ -326,6 +341,7 @@ function renderSearchResults(query) {
       </a>`,
       )
       .join("") || `<p class="empty-state">No matching docs found.</p>`;
+  highlightSearchResult(matches.length > 0 ? 0 : -1);
 }
 
 function applyTheme(theme) {
@@ -348,6 +364,21 @@ menuButton.addEventListener("click", () => {
 
 searchTrigger.addEventListener("click", openSearch);
 searchInput.addEventListener("input", (event) => renderSearchResults(event.target.value));
+searchInput.addEventListener("keydown", (event) => {
+  const hits = searchHits();
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    highlightSearchResult(searchHighlightIndex + 1);
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    highlightSearchResult(searchHighlightIndex - 1);
+  } else if (event.key === "Enter") {
+    // The input sits in a method="dialog" form: stop the submit (which
+    // would just close the dialog) and open the highlighted result.
+    event.preventDefault();
+    (hits[searchHighlightIndex] ?? hits[0])?.click();
+  }
+});
 searchResults.addEventListener("click", (event) => {
   const hit = event.target.closest("[data-search-hit]");
   if (hit) searchDialog.close();
