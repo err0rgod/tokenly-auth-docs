@@ -253,6 +253,35 @@ function enhanceTables() {
   });
 }
 
+// navigator.clipboard only exists in secure contexts; over plain HTTP
+// (e.g. previewing the build on a LAN IP) fall back to selection +
+// execCommand. Returns whether the copy succeeded.
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Permission denied or similar: fall through to the legacy path.
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "absolute";
+  textarea.style.left = "-9999px";
+  document.body.append(textarea);
+  textarea.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  textarea.remove();
+  return copied;
+}
+
 function enhanceCodeBlocks() {
   content.querySelectorAll("pre").forEach((pre) => {
     const wrapper = document.createElement("div");
@@ -264,8 +293,8 @@ function enhanceCodeBlocks() {
     button.type = "button";
     button.textContent = "Copy";
     button.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(pre.querySelector("code").innerText);
-      button.textContent = "Copied";
+      const copied = await copyText(pre.querySelector("code").innerText);
+      button.textContent = copied ? "Copied" : "Copy failed";
       window.setTimeout(() => {
         button.textContent = "Copy";
       }, 1200);
