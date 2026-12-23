@@ -17,23 +17,41 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderPage, slugify } from "../src/markdown.js";
 
-const docsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "docs");
+const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+const docsDir = join(rootDir, "docs");
 
-// Mirrors the page registry in src/main.js: markdown file -> page id.
-const REGISTRY = new Map([
-  ["index.md", "home"],
-  ["migration.md", "migration"],
-  ["passwords.md", "passwords"],
-  ["jwt.md", "jwt"],
-  ["refresh-rotation.md", "refresh-rotation"],
-  ["rate-limiting.md", "rate-limiting"],
-  ["middleware.md", "middleware"],
-  ["validators.md", "validators"],
-  ["otp.md", "otp"],
-  ["exceptions.md", "exceptions"],
-  ["storage.md", "storage"],
-  ["architecture.md", "architecture"],
-]);
+const failures = [];
+
+function check(condition, message) {
+  if (!condition) failures.push(message);
+}
+
+// The page registry is derived from the router in src/main.js so the two
+// can never drift: parse the docs/*.md imports (variable -> file) and the
+// pages array entries (id -> markdown variable), then join them.
+const mainJs = readFileSync(join(rootDir, "src", "main.js"), "utf8");
+
+const markdownImports = new Map();
+for (const match of mainJs.matchAll(/import\s+(\w+)\s+from\s+"\.\.\/docs\/([\w.-]+\.md)\?raw"/g)) {
+  markdownImports.set(match[1], match[2]);
+}
+check(markdownImports.size > 0, "src/main.js: no docs/*.md imports found (router parse failed?)");
+
+const REGISTRY = new Map();
+const referencedImports = new Set();
+for (const match of mainJs.matchAll(/id:\s*"([\w-]+)"[\s\S]*?markdown:\s*(\w+)/g)) {
+  const [, pageId, variable] = match;
+  referencedImports.add(variable);
+  const file = markdownImports.get(variable);
+  check(file !== undefined, `src/main.js: page "${pageId}" references unknown markdown import "${variable}"`);
+  if (file !== undefined) {
+    check(!REGISTRY.has(file), `src/main.js: ${file} registered twice ("${REGISTRY.get(file)}" and "${pageId}")`);
+    REGISTRY.set(file, pageId);
+  }
+}
+for (const [variable, file] of markdownImports) {
+  check(referencedImports.has(variable), `src/main.js: ${file} imported but never registered in the pages array`);
+}
 
 const PAGE_IDS = new Set(REGISTRY.values());
 const LEGACY_ALLOWED_FILE = "migration.md";
@@ -49,12 +67,6 @@ const LEGACY_IDENTIFIERS = [
   "FastAPI-Auth",
 ];
 
-const failures = [];
-
-function check(condition, message) {
-  if (!condition) failures.push(message);
-}
-
 // Slug sanity checks: the anchors other pages link to must keep this shape.
 check(slugify("create_jwt") === "create_jwt", `slugify broke underscores: ${slugify("create_jwt")}`);
 check(slugify("Refresh tokens") === "refresh-tokens", `slugify broke spaces: ${slugify("Refresh tokens")}`);
@@ -66,7 +78,7 @@ const files = readdirSync(docsDir)
   .sort();
 
 for (const file of files) {
-  check(REGISTRY.has(file), `${file}: not present in the page registry (REGISTRY in this script / pages in src/main.js)`);
+  check(REGISTRY.has(file), `${file}: not present in the page registry (pages array in src/main.js)`);
   const pageId = REGISTRY.get(file) ?? file.replace(/\.md$/, "");
   const markdown = readFileSync(join(docsDir, file), "utf8");
   const { html, headings } = renderPage(markdown);

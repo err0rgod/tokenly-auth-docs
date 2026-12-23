@@ -160,7 +160,14 @@ function renderNav() {
 }
 
 function parseHash() {
-  const raw = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+  let raw;
+  try {
+    raw = decodeURIComponent(window.location.hash.replace(/^#/, ""));
+  } catch {
+    // Malformed percent-encoding (e.g. "#%"): serve the home page instead
+    // of throwing and killing the startup route or hashchange event.
+    return { pageId: "", anchor: "" };
+  }
   const slash = raw.indexOf("/");
   if (slash === -1) return { pageId: raw, anchor: "" };
   return { pageId: raw.slice(0, slash), anchor: raw.slice(slash + 1) };
@@ -246,6 +253,35 @@ function enhanceTables() {
   });
 }
 
+// navigator.clipboard only exists in secure contexts; over plain HTTP
+// (e.g. previewing the build on a LAN IP) fall back to selection +
+// execCommand. Returns whether the copy succeeded.
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Permission denied or similar: fall through to the legacy path.
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "absolute";
+  textarea.style.left = "-9999px";
+  document.body.append(textarea);
+  textarea.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  textarea.remove();
+  return copied;
+}
+
 function enhanceCodeBlocks() {
   content.querySelectorAll("pre").forEach((pre) => {
     const wrapper = document.createElement("div");
@@ -257,8 +293,8 @@ function enhanceCodeBlocks() {
     button.type = "button";
     button.textContent = "Copy";
     button.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(pre.querySelector("code").innerText);
-      button.textContent = "Copied";
+      const copied = await copyText(pre.querySelector("code").innerText);
+      button.textContent = copied ? "Copied" : "Copy failed";
       window.setTimeout(() => {
         button.textContent = "Copy";
       }, 1200);
@@ -272,6 +308,21 @@ function openSearch() {
   searchInput.value = "";
   renderSearchResults("");
   searchInput.focus();
+}
+
+let searchHighlightIndex = -1;
+
+function searchHits() {
+  return [...searchResults.querySelectorAll("[data-search-hit]")];
+}
+
+function highlightSearchResult(index) {
+  const hits = searchHits();
+  searchHighlightIndex = hits.length > 0 ? (index + hits.length) % hits.length : -1;
+  hits.forEach((hit, position) => {
+    hit.classList.toggle("is-highlighted", position === searchHighlightIndex);
+  });
+  if (searchHighlightIndex >= 0) hits[searchHighlightIndex].scrollIntoView({ block: "nearest" });
 }
 
 function renderSearchResults(query) {
@@ -290,6 +341,7 @@ function renderSearchResults(query) {
       </a>`,
       )
       .join("") || `<p class="empty-state">No matching docs found.</p>`;
+  highlightSearchResult(matches.length > 0 ? 0 : -1);
 }
 
 function applyTheme(theme) {
@@ -312,6 +364,21 @@ menuButton.addEventListener("click", () => {
 
 searchTrigger.addEventListener("click", openSearch);
 searchInput.addEventListener("input", (event) => renderSearchResults(event.target.value));
+searchInput.addEventListener("keydown", (event) => {
+  const hits = searchHits();
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    highlightSearchResult(searchHighlightIndex + 1);
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    highlightSearchResult(searchHighlightIndex - 1);
+  } else if (event.key === "Enter") {
+    // The input sits in a method="dialog" form: stop the submit (which
+    // would just close the dialog) and open the highlighted result.
+    event.preventDefault();
+    (hits[searchHighlightIndex] ?? hits[0])?.click();
+  }
+});
 searchResults.addEventListener("click", (event) => {
   const hit = event.target.closest("[data-search-hit]");
   if (hit) searchDialog.close();
